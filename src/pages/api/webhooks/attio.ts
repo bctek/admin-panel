@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import type { APIRoute } from 'astro';
 import { clients, crmSyncLog } from '../../../db/schema';
 
@@ -32,7 +33,7 @@ async function verifySignature(secret: string, timestamp: string, body: string, 
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
-	const env = locals.runtime?.env;
+	
 	if (!env?.DB) {
 		return new Response(JSON.stringify({ error: 'Database not configured' }), { status: 500 });
 	}

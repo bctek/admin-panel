@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import type { APIRoute } from 'astro';
 import { drizzle as drizzleDb } from 'drizzle-orm/d1';
 import { AttioSyncEngine } from '../../../crm/sync';
@@ -6,7 +7,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 	const { userId } = (locals as any).auth();
 	if (!userId) return new Response('Unauthorized', { status: 401 });
 
-	const env = locals.runtime?.env;
+	
 	if (!env?.DB) {
 		return new Response(JSON.stringify({ error: 'Database not configured' }), { status: 500 });
 	}

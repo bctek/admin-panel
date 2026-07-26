@@ -34,9 +34,14 @@ export default function InvoicePortal({
 }: InvoicePortalProps) {
   const [status, setStatus] = useState(initialStatus);
   const [isSending, setIsSending] = useState(false);
+  
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedItems, setEditedItems] = useState<LineItem[]>(lineItems);
+  const [editedTax, setEditedTax] = useState(taxRate);
+  const [editedDue, setEditedDue] = useState(dueDate);
 
-  const subtotal = lineItems.reduce((acc, item) => acc + (item.qty * item.rate), 0);
-  const taxAmount = subtotal * (taxRate / 100);
+  const subtotal = editedItems.reduce((acc, item) => acc + (item.qty * item.rate), 0);
+  const taxAmount = subtotal * (editedTax / 100);
   const total = subtotal + taxAmount;
 
   const handleStatusUpdate = async (newStatus: string) => {
@@ -76,6 +81,30 @@ export default function InvoicePortal({
     } finally {
         setIsSending(false);
     }
+  };
+
+  const handleSaveEdit = async () => {
+      setIsSending(true);
+      try {
+          const res = await fetch('/api/invoices/edit', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                  id: invoiceId,
+                  lineItems: editedItems,
+                  taxRate: editedTax,
+                  amount: total,
+                  dueDate: editedDue
+              })
+          });
+          if (!res.ok) throw new Error('Failed to save');
+          toast.success('Invoice updated successfully');
+          setIsEditing(false);
+      } catch (e) {
+          toast.error('Failed to save edits');
+      } finally {
+          setIsSending(false);
+      }
   };
 
   return (
@@ -118,7 +147,11 @@ export default function InvoicePortal({
             </div>
             <div>
               <p className="text-xs text-blue-500 uppercase tracking-wider mb-1">Due Date</p>
-              <p className="font-mono text-sm text-blue-100">{new Date(dueDate).toLocaleDateString()}</p>
+              {isEditing ? (
+                  <input type="date" value={editedDue.split('T')[0]} onChange={e => setEditedDue(e.target.value)} className="bg-neutral-900 border border-neutral-700 text-white px-2 py-1 text-sm font-mono rounded" />
+              ) : (
+                  <p className="font-mono text-sm text-blue-100">{new Date(editedDue).toLocaleDateString()}</p>
+              )}
             </div>
           </div>
         </div>
@@ -133,30 +166,48 @@ export default function InvoicePortal({
           </div>
           
           <div className="py-4 space-y-4">
-            {lineItems.map((item, i) => (
-              <div key={i} className="flex text-sm items-center">
-                <div className="flex-1 font-medium">{item.description} <span className="ml-2 text-xs text-neutral-600 bg-neutral-900 px-2 py-0.5 rounded-full">{item.type}</span></div>
-                <div className="w-24 text-right font-mono text-neutral-400">{item.qty}</div>
-                <div className="w-32 text-right font-mono text-neutral-400">${item.rate.toFixed(2)}</div>
+            {editedItems.map((item, i) => (
+              <div key={i} className="flex text-sm items-center gap-2">
+                {isEditing ? (
+                  <>
+                    <input type="text" value={item.description} onChange={e => { const newItems = [...editedItems]; newItems[i].description = e.target.value; setEditedItems(newItems); }} className="flex-1 bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-white outline-none" />
+                    <input type="number" value={item.qty} onChange={e => { const newItems = [...editedItems]; newItems[i].qty = Number(e.target.value); setEditedItems(newItems); }} className="w-20 text-right bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-white font-mono outline-none" />
+                    <input type="number" value={item.rate} onChange={e => { const newItems = [...editedItems]; newItems[i].rate = Number(e.target.value); setEditedItems(newItems); }} className="w-28 text-right bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-white font-mono outline-none" />
+                  </>
+                ) : (
+                  <>
+                    <div className="flex-1 font-medium">{item.description} <span className="ml-2 text-xs text-neutral-600 bg-neutral-900 px-2 py-0.5 rounded-full">{item.type}</span></div>
+                    <div className="w-24 text-right font-mono text-neutral-400">{item.qty}</div>
+                    <div className="w-32 text-right font-mono text-neutral-400">${item.rate.toFixed(2)}</div>
+                  </>
+                )}
                 <div className="w-32 text-right font-mono font-medium">${(item.qty * item.rate).toFixed(2)}</div>
               </div>
             ))}
+            
+            {isEditing && (
+                <button onClick={() => setEditedItems([...editedItems, { description: 'New Item', type: 'Labor', qty: 1, rate: 0 }])} className="text-xs text-blue-500 hover:text-blue-400">+ Add Line Item</button>
+            )}
           </div>
         </div>
 
         {/* Totals */}
         <div className="p-10 bg-blue-600 text-white flex justify-end">
           <div className="w-72 space-y-2">
-            <div className="flex justify-between text-blue-200 text-sm">
+            <div className="flex justify-between text-blue-200 text-sm items-center">
               <span>Subtotal</span>
               <span className="font-mono">${subtotal.toFixed(2)}</span>
             </div>
-            {taxRate > 0 && (
-              <div className="flex justify-between text-blue-200 text-sm">
-                <span>Tax ({taxRate * 100}%)</span>
-                <span className="font-mono">${taxAmount.toFixed(2)}</span>
-              </div>
-            )}
+            <div className="flex justify-between text-blue-200 text-sm items-center">
+              <span>
+                  Tax {isEditing ? (
+                      <input type="number" value={editedTax * 100} onChange={e => setEditedTax(Number(e.target.value) / 100)} className="w-16 bg-blue-700 border border-blue-500 rounded px-1 ml-1 text-white text-right" />
+                  ) : (
+                      `(${(editedTax * 100).toFixed(2)}%)`
+                  )}
+              </span>
+              <span className="font-mono">${taxAmount.toFixed(2)}</span>
+            </div>
             <div className="flex justify-between font-bold text-2xl pt-4 border-t border-blue-500 mt-4">
               <span>Total</span>
               <span className="font-mono">${total.toFixed(2)}</span>
@@ -201,10 +252,24 @@ export default function InvoicePortal({
             </a>
             
             {status !== 'Paid' && status !== 'Approved' && (
-              <button onClick={handleApprove} className="w-full flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 py-2.5 rounded-lg text-sm font-medium transition-colors">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                Approve & Lock Invoice
-              </button>
+              <>
+                  <button onClick={handleApprove} className="w-full flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    Approve & Lock Invoice
+                  </button>
+                  
+                  {isEditing ? (
+                      <button onClick={handleSaveEdit} disabled={isSending} className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white border border-blue-700 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                          Save Changes
+                      </button>
+                  ) : (
+                      <button onClick={() => setIsEditing(true)} className="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                          Edit Invoice Details
+                      </button>
+                  )}
+              </>
             )}
 
             {status === 'Approved' && (

@@ -1,4 +1,5 @@
 ---
+import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
 import InvoicePreview from '../../../components/react/InvoicePreview.tsx';
 import { getDb } from '../../../db/client';
@@ -9,7 +10,7 @@ const { id } = Astro.params;
 const { userId, redirectToSignIn } = Astro.locals.auth();
 if (!userId) return redirectToSignIn();
 
-const env = Astro.locals.runtime?.env;
+
 if (!env?.DB) throw new Error("Database not connected");
 
 const db = getDb(env.DB);

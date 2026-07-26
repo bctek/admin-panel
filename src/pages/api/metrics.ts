@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import type { APIRoute } from 'astro';
 import { drizzle } from 'drizzle-orm/d1';
 import { projects, invoices, billingUsage } from '../../db/schema';
