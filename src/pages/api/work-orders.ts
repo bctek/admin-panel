@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { drizzle } from 'drizzle-orm/d1';
 import { workOrders, workOrderComments, workOrderActivity } from '../../db/schema';
-import { desc, eq, count, sql } from 'drizzle-orm';
+import { desc, eq, count, and } from 'drizzle-orm';
 
 export const GET: APIRoute = async ({ request, locals }) => {
   const { userId } = (locals as any).auth();
@@ -19,9 +19,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
   try {
     const db = drizzle(env.DB);
 
-    let query = db.select().from(workOrders);
     const conditions: any[] = [];
-
     if (status && status !== 'all') {
       conditions.push(eq(workOrders.status, status));
     }
@@ -29,13 +27,12 @@ export const GET: APIRoute = async ({ request, locals }) => {
       conditions.push(eq(workOrders.priority, priority));
     }
 
-    if (conditions.length > 0) {
-      for (const cond of conditions) {
-        query = query.where(cond) as any;
-      }
-    }
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const query = whereClause
+      ? db.select().from(workOrders).where(whereClause).orderBy(desc(workOrders.createdAt))
+      : db.select().from(workOrders).orderBy(desc(workOrders.createdAt));
 
-    const all = await query.orderBy(desc(workOrders.createdAt));
+    const all = await query;
 
     let filtered = all;
     if (search) {
@@ -54,7 +51,6 @@ export const GET: APIRoute = async ({ request, locals }) => {
       });
     }
 
-    // Get comment counts
     const commentCounts = await db
       .select({ workOrderId: workOrderComments.workOrderId, cnt: count() })
       .from(workOrderComments)

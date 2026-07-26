@@ -6,6 +6,7 @@ export const clients = sqliteTable('clients', {
 	name: text('name').notNull(),
 	email: text('email'),
 	attioRecordId: text('attio_record_id'),
+	accountingId: text('accounting_id'), // e.g. QuickBooks Customer ID
 	createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -21,16 +22,22 @@ export const projects = sqliteTable('projects', {
 export const invoices = sqliteTable('invoices', {
 	id: text('id').primaryKey(), // e.g. 'INV-2026-042'
 	clientId: text('client_id').references(() => clients.id).notNull(),
+	projectId: text('project_id').references(() => projects.id),
+	workOrderId: integer('work_order_id').references(() => workOrders.id),
 	amount: real('amount').notNull(),
 	taxRate: real('tax_rate').default(0), // e.g. 0.08 for 8%
 	lineItems: text('line_items', { mode: 'json' }), // stores array of { description, type, qty, rate }
-	status: text('status').notNull(), // e.g. 'Pending', 'Paid', 'Overdue'
+	status: text('status').notNull(), // e.g. 'Pending', 'Paid', 'Overdue', 'Approved'
+	accountingId: text('accounting_id'), // e.g. QuickBooks Invoice ID
+	accountingSyncStatus: text('accounting_sync_status').default('pending'), // 'pending', 'synced', 'failed'
 	issuedAt: text('issued_at').default(sql`CURRENT_TIMESTAMP`),
 	dueDate: text('due_date'),
 });
 
 export const billingUsage = sqliteTable('billing_usage', {
 	id: integer('id', { mode: 'number' }).primaryKey({ autoIncrement: true }),
+	clientId: text('client_id').references(() => clients.id),
+	projectId: text('project_id').references(() => projects.id),
 	serviceName: text('service_name').notNull(), // e.g. 'OpenAI', 'Anthropic', 'Server'
 	cost: real('cost').notNull(),
 	recordedAt: text('recorded_at').default(sql`CURRENT_TIMESTAMP`),
@@ -44,6 +51,7 @@ export const workOrders = sqliteTable('work_orders', {
 	priority: text('priority').notNull().default('medium'), // 'low' | 'medium' | 'high' | 'critical'
 	labels: text('labels', { mode: 'json' }), // ['bug', 'feature', 'docs', 'infrastructure', 'billing', 'security']
 	clientId: text('client_id').references(() => clients.id),
+	projectId: text('project_id').references(() => projects.id),
 	assignedTo: text('assigned_to'),
 	createdBy: text('created_by'),
 	closedAt: text('closed_at'),

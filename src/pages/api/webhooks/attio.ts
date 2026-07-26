@@ -59,33 +59,37 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			return new Response(JSON.stringify({ error: 'Invalid signature' }), { status: 401 });
 		}
 
-		const payload: AttioWebhookPayload = JSON.parse(rawBody);
+		let payload: AttioWebhookPayload | null = null;
+		try {
+			payload = JSON.parse(rawBody);
+		} catch (e) {
+			return new Response(JSON.stringify({ error: 'Invalid JSON' }), { status: 400 });
+		}
 
 		const { id, eventType, timestamp: eventTimestamp, collectionSlug, record } = payload;
-
-		await db.insert(crmSyncLog).values({
-			direction: 'pull',
-			source: 'attio',
-			entityType: 'client',
-			recordId: record.id,
-			attioRecordId: record.id,
-			status: 'success',
-			meta: JSON.stringify({ eventType, timestamp: eventTimestamp }),
-		});
+		const attioRecordId = record.id;
+		let internalClientId = '';
 
 		if (collectionSlug === 'companies') {
 			const name = record.name || 'Unknown';
 			const email = record.emailAddresses?.[0]?.emailAddress || null;
-			const attioRecordId = record.id;
 
-			const { eq } = await import('drizzle-orm');
-			const existing = await db.select().from(clients).where(eq(clients.attioRecordId, attioRecordId));
+			const { eq, or } = await import('drizzle-orm');
+			
+			// Find existing client by Attio ID OR Email to prevent duplication
+			const existing = await db.select().from(clients).where(
+				email 
+					? or(eq(clients.attioRecordId, attioRecordId), eq(clients.email, email))
+					: eq(clients.attioRecordId, attioRecordId)
+			);
 
 			if (existing.length > 0) {
-				await db.update(clients).set({ name, email }).where(eq(clients.attioRecordId, attioRecordId));
+				internalClientId = existing[0].id;
+				await db.update(clients).set({ name, email, attioRecordId }).where(eq(clients.id, internalClientId));
 			} else {
+				internalClientId = crypto.randomUUID();
 				await db.insert(clients).values({
-					id: crypto.randomUUID(),
+					id: internalClientId,
 					name,
 					email,
 					attioRecordId,
@@ -93,14 +97,30 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			}
 		}
 
-		return new Response(JSON.stringify({ received: true }), { status: 200 });
-	} catch (error) {
 		await db.insert(crmSyncLog).values({
 			direction: 'pull',
 			source: 'attio',
 			entityType: 'client',
-			recordId: '',
-			attioRecordId: null,
+			recordId: internalClientId || 'unknown',
+			attioRecordId: attioRecordId,
+			status: 'success',
+			meta: JSON.stringify({ eventType, timestamp: eventTimestamp }),
+		});
+
+		return new Response(JSON.stringify({ received: true }), { status: 200 });
+	} catch (error) {
+		let failedAttioId = null;
+		try {
+			const parsed = JSON.parse(rawBody);
+			failedAttioId = parsed?.record?.id || null;
+		} catch (e) {}
+
+		await db.insert(crmSyncLog).values({
+			direction: 'pull',
+			source: 'attio',
+			entityType: 'client',
+			recordId: 'failed',
+			attioRecordId: failedAttioId,
 			status: 'error',
 			error: String(error),
 			meta: rawBody,

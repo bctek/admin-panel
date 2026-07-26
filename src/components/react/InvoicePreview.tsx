@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PDFViewer } from '@react-pdf/renderer';
-import { InvoiceTemplate, LineItem } from './InvoiceTemplate';
+import { InvoiceTemplate } from './InvoiceTemplate';
+import type { LineItem } from './InvoiceTemplate';
 
 interface InvoicePreviewProps {
   invoiceId: string;

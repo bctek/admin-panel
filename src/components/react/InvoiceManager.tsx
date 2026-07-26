@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -14,6 +14,8 @@ import {
 import { format } from 'date-fns';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { FileText, CheckCircle, Clock, AlertCircle, Search, Plus, Trash2, X } from 'lucide-react';
+import { Toaster, toast } from 'sonner';
+import ErrorBoundary from './ErrorBoundary';
 
 interface Client { id: string; name: string; }
 interface Invoice { id: string; clientId?: string; attioCompanyId?: string; amount: number; status: string; dueDate: string; }
@@ -52,6 +54,11 @@ export default function InvoiceManager({ initialInvoices, initialClients }: { in
   const currentSubtotal = (watchedItems || []).reduce((acc, item) => acc + ((item.qty || 0) * (item.rate || 0)), 0);
   const currentTotal = currentSubtotal + (currentSubtotal * (watchedTax || 0));
 
+  useEffect(() => {
+    document.body.style.overflow = showModal ? 'hidden' : 'unset';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [showModal]);
+
   const onSubmit = async (data: InvoiceFormValues) => {
     try {
       const calculatedAmount = data.lineItems.reduce((acc, item) => acc + (item.qty * item.rate), 0) * (1 + data.taxRate);
@@ -71,19 +78,43 @@ export default function InvoiceManager({ initialInvoices, initialClients }: { in
         setInvoices(prev => [{ id, clientId: data.clientId, amount: calculatedAmount, status: 'Pending', dueDate: data.dueDate }, ...prev]);
         setShowModal(false);
         reset();
+        toast.success(`Invoice ${id} created successfully.`);
+      } else {
+        throw new Error('Server returned an error');
       }
-    } catch (err) { console.error(err); }
+    } catch (err) { 
+        console.error(err);
+        toast.error('Failed to create invoice.');
+    }
   };
 
   const updateStatus = async (id: string, newStatus: string) => {
+      const prevInvoices = [...invoices];
       setInvoices(prev => prev.map(inv => inv.id === id ? { ...inv, status: newStatus } : inv));
-      await fetch('/api/invoices/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status: newStatus }) });
+      
+      try {
+          const res = await fetch('/api/invoices/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status: newStatus }) });
+          if (!res.ok) throw new Error('API Error');
+          toast.success('Status updated.');
+      } catch (e) {
+          setInvoices(prevInvoices);
+          toast.error('Failed to update status. Reverting change.');
+      }
   };
 
   const deleteInvoice = async (id: string) => {
       if (!confirm('Are you sure you want to delete this invoice?')) return;
+      const prevInvoices = [...invoices];
       setInvoices(prev => prev.filter(inv => inv.id !== id));
-      await fetch('/api/invoices/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      
+      try {
+          const res = await fetch('/api/invoices/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+          if (!res.ok) throw new Error('API Error');
+          toast.success('Invoice deleted.');
+      } catch (e) {
+          setInvoices(prevInvoices);
+          toast.error('Failed to delete invoice. Reverting change.');
+      }
   };
 
   // KPIs
@@ -130,6 +161,7 @@ export default function InvoiceManager({ initialInvoices, initialClients }: { in
                 className={`flex items-center gap-1.5 border px-2.5 py-1 rounded-full w-max text-xs font-semibold appearance-none cursor-pointer outline-none ${colorClass}`}
             >
                 <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
                 <option value="Paid">Paid</option>
                 <option value="Overdue">Overdue</option>
             </select>
@@ -171,6 +203,8 @@ export default function InvoiceManager({ initialInvoices, initialClients }: { in
   });
 
   return (
+    <ErrorBoundary>
+    <Toaster position="top-right" richColors />
     <div className="bg-slate-50 min-h-screen p-8 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
         
@@ -378,5 +412,6 @@ export default function InvoiceManager({ initialInvoices, initialClients }: { in
         )}
       </div>
     </div>
+    </ErrorBoundary>
   );
 }

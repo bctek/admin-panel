@@ -210,11 +210,11 @@ function CreateForm({ clients, onClose, onCreated }: { clients: Client[]; onClos
 }
 
 // ---- DETAIL VIEW ----
-function DetailView({ workOrder, clients, onBack, onUpdate }: { workOrder: WorkOrder; clients: Client[][]; onBack: () => void; onUpdate: (wo: WorkOrder) => void }) {
+function DetailView({ workOrder, clients, onBack, onUpdate }: { workOrder: WorkOrder; clients: Client[]; onBack: () => void; onUpdate: (wo: WorkOrder) => void }) {
   const [wo, setWo] = useState<WorkOrder>(workOrder);
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const client = (clients as unknown as Client[]).find(c => c.id === wo.clientId);
+  const client = clients.find(c => c.id === wo.clientId);
 
   const loadDetail = useCallback(async () => {
     const res = await fetch(`/api/work-orders/${wo.id}`);
@@ -408,7 +408,7 @@ export default function WorkOrderApp({ initialWorkOrders, initialClients }: { in
   const closedCounts = workOrders.filter(w => w.status === 'closed').length;
 
   if (selectedWo) {
-    return <DetailView workOrder={selectedWo} clients={initialClients as any} onBack={() => { setSelectedId(null); setSelectedWo(null); fetchWorkOrders(); }} onUpdate={() => {}} />;
+    return <DetailView workOrder={selectedWo} clients={initialClients} onBack={() => { setSelectedId(null); setSelectedWo(null); fetchWorkOrders(); }} onUpdate={() => {}} />;
   }
 
   return (

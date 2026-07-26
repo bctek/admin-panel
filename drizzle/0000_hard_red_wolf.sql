@@ -30,6 +30,8 @@ CREATE TABLE `invoices` (
 	`id` text PRIMARY KEY NOT NULL,
 	`client_id` text NOT NULL,
 	`amount` real NOT NULL,
+	`tax_rate` real DEFAULT 0,
+	`line_items` text,
 	`status` text NOT NULL,
 	`issued_at` text DEFAULT CURRENT_TIMESTAMP,
 	`due_date` text,

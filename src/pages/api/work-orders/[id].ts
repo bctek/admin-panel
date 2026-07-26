@@ -3,24 +3,26 @@ import { drizzle } from 'drizzle-orm/d1';
 import { workOrders, workOrderComments, workOrderActivity } from '../../../db/schema';
 import { eq, desc } from 'drizzle-orm';
 
-export const GET: APIRoute = async ({ request, locals }) => {
+export const GET: APIRoute = async ({ params, locals }) => {
   const { userId } = (locals as any).auth();
   if (!userId) return new Response('Unauthorized', { status: 401 });
 
   const env = (locals as any).runtime?.env;
   if (!env?.DB) return new Response(JSON.stringify({ error: 'Database not available' }), { status: 500 });
 
-  const url = new URL(request.url);
-  const id = url.searchParams.get('id');
+  const id = params?.id;
   if (!id) return new Response(JSON.stringify({ error: 'id required' }), { status: 400 });
+
+  const numId = parseInt(id);
+  if (isNaN(numId)) return new Response(JSON.stringify({ error: 'Invalid id' }), { status: 400 });
 
   try {
     const db = drizzle(env.DB);
-    const wo = await db.select().from(workOrders).where(eq(workOrders.id, parseInt(id)));
+    const wo = await db.select().from(workOrders).where(eq(workOrders.id, numId));
     if (!wo.length) return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
 
-    const comments = await db.select().from(workOrderComments).where(eq(workOrderComments.workOrderId, parseInt(id))).orderBy(workOrderComments.createdAt);
-    const activity = await db.select().from(workOrderActivity).where(eq(workOrderActivity.workOrderId, parseInt(id))).orderBy(desc(workOrderActivity.createdAt));
+    const comments = await db.select().from(workOrderComments).where(eq(workOrderComments.workOrderId, numId)).orderBy(workOrderComments.createdAt);
+    const activity = await db.select().from(workOrderActivity).where(eq(workOrderActivity.workOrderId, numId)).orderBy(desc(workOrderActivity.createdAt));
 
     return new Response(JSON.stringify({ ...wo[0], comments, activity }), { status: 200 });
   } catch (e) {
@@ -37,13 +39,19 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   try {
     const body = await request.json();
-    const { id, action, ...updates } = body;
-    if (!id) return new Response(JSON.stringify({ error: 'id required' }), { status: 400 });
+    const { id: rawId, action, ...updates } = body;
+    if (!rawId) return new Response(JSON.stringify({ error: 'id required' }), { status: 400 });
+
+    const id = typeof rawId === 'string' ? parseInt(rawId) : rawId;
+    if (isNaN(id)) return new Response(JSON.stringify({ error: 'Invalid id' }), { status: 400 });
 
     const db = drizzle(env.DB);
     const now = new Date().toISOString();
 
     if (action === 'comment') {
+      if (!updates.body || !updates.body.trim()) {
+        return new Response(JSON.stringify({ error: 'Comment body is required' }), { status: 400 });
+      }
       await db.insert(workOrderComments).values({
         workOrderId: id,
         author: userId,

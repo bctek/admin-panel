@@ -4,6 +4,9 @@ import { eq } from 'drizzle-orm';
 import { invoices } from '../../../db/schema';
 
 export const POST: APIRoute = async ({ request, locals }) => {
+  const { userId } = (locals as any).auth();
+  if (!userId) return new Response('Unauthorized', { status: 401 });
+
   const env = (locals as any).runtime?.env;
   if (!env?.DB) return new Response(JSON.stringify({ error: 'DB absent' }), { status: 500 });
 
