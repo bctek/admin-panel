@@ -1,0 +1,81 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import InvoicePortal from '../../../components/react/InvoicePortal.tsx';
+import { getDb } from '../../../db/client';
+import { invoices, clients } from '../../../db/schema';
+import { eq } from 'drizzle-orm';
+
+const { id } = Astro.params;
+const { userId, redirectToSignIn } = Astro.locals.auth();
+if (!userId) return redirectToSignIn();
+
+const env = Astro.locals.runtime?.env;
+if (!env?.DB) throw new Error("Database not connected");
+
+const db = getDb(env.DB);
+
+// Fetch the invoice
+const invoiceRecord = await db.select().from(invoices).where(eq(invoices.id, id as string)).get();
+if (!invoiceRecord) return Astro.redirect('/404');
+
+// Fetch the client
+const clientRecord = await db.select().from(clients).where(eq(clients.id, invoiceRecord.clientId)).get();
+if (!clientRecord) return Astro.redirect('/404');
+
+// Parse line items
+let parsedLineItems = [];
+if (invoiceRecord.lineItems) {
+  try {
+    parsedLineItems = typeof invoiceRecord.lineItems === 'string' 
+      ? JSON.parse(invoiceRecord.lineItems) 
+      : invoiceRecord.lineItems;
+  } catch (e) {
+    console.error("Failed to parse line items", e);
+  }
+}
+
+if (parsedLineItems.length === 0) {
+    parsedLineItems = [{ description: 'Custom Service', type: 'Fee', qty: 1, rate: invoiceRecord.amount }];
+}
+---
+
+<Layout title={`Invoice ${invoiceRecord.id}`}>
+  <div class="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-6xl mx-auto">
+      
+      <div class="mb-8 flex items-center justify-between">
+        <a href="/invoices" class="text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+          Back to Invoices
+        </a>
+      </div>
+
+      <InvoicePortal 
+        client:load
+        invoiceId={invoiceRecord.id}
+        clientName={clientRecord.name}
+        clientEmail={clientRecord.email || ''}
+        issuedAt={invoiceRecord.issuedAt || new Date().toISOString()}
+        dueDate={invoiceRecord.dueDate || new Date().toISOString()}
+        lineItems={parsedLineItems}
+        taxRate={invoiceRecord.taxRate || 0}
+        amount={invoiceRecord.amount}
+        status={invoiceRecord.status || 'Draft'}
+      />
+
+      <div class="mt-12 bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+        <h3 class="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2 flex items-center gap-2">
+            <svg class="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            Future Enhancements & Brainstorming
+        </h3>
+        <ul class="space-y-4 text-sm text-slate-600 list-disc pl-5">
+            <li><strong class="text-slate-800">Stripe Checkout Integration:</strong> Embed a Stripe Elements widget directly into the portal sidebar for seamless, one-click client payments.</li>
+            <li><strong class="text-slate-800">Real-time Collaboration & Comments:</strong> Allow clients to highlight a specific line item and leave a question (e.g. "What was this AI usage block for?") which triggers an admin notification.</li>
+            <li><strong class="text-slate-800">Resource Monitoring Drill-down:</strong> For invoices billing server time or API usage, provide a dynamic link that opens a modal with a detailed chart showing exactly when and where the usage occurred (fetching logs from Cloudflare R2/Analytics Engine).</li>
+            <li><strong class="text-slate-800">Granular Activity Webhooks:</strong> Track precise client interactions (e.g., "Client spent 3 minutes on page", "Client clicked Download PDF") using lightweight background tracking points sent to a Cloudflare Worker.</li>
+            <li><strong class="text-slate-800">Approval / Dispute Workflow:</strong> Provide an "Approve" button that locks the invoice from further edits and triggers a finalized PDF generation.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</Layout>

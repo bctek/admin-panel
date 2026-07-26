@@ -1,0 +1,194 @@
+import React, { useState } from 'react';
+
+interface LineItem {
+  description: string;
+  type: string;
+  qty: number;
+  rate: number;
+}
+
+interface InvoicePortalProps {
+  invoiceId: string;
+  clientName: string;
+  clientEmail: string;
+  issuedAt: string;
+  dueDate: string;
+  lineItems: LineItem[];
+  taxRate: number;
+  amount: number;
+  status: string;
+}
+
+export default function InvoicePortal({
+  invoiceId,
+  clientName,
+  clientEmail,
+  issuedAt,
+  dueDate,
+  lineItems,
+  taxRate,
+  amount,
+  status: initialStatus
+}: InvoicePortalProps) {
+  const [status, setStatus] = useState(initialStatus);
+  const [isSending, setIsSending] = useState(false);
+
+  const subtotal = lineItems.reduce((acc, item) => acc + (item.qty * item.rate), 0);
+  const taxAmount = subtotal * (taxRate / 100);
+  const total = subtotal + taxAmount;
+
+  const handleMarkPaid = () => setStatus('Paid');
+  const handleSend = () => {
+    setIsSending(true);
+    setTimeout(() => setIsSending(false), 1500);
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      {/* Main Invoice Document - Emulating BCTek Stark Design */}
+      <div className="lg:col-span-2 bg-black text-white rounded-xl shadow-2xl border border-neutral-800 overflow-hidden font-sans">
+        {/* Header */}
+        <div className="p-10 border-b border-neutral-800 flex justify-between items-start">
+          <div>
+            <h1 className="text-4xl font-extrabold tracking-tighter text-white">BCTEK</h1>
+            <p className="text-blue-500 font-semibold tracking-widest text-xs mt-1 uppercase">Cloud Solutions</p>
+          </div>
+          <div className="text-right">
+            <h2 className="text-2xl font-light text-neutral-400">INVOICE</h2>
+            <p className="text-sm font-mono text-neutral-500 mt-1">#{invoiceId.substring(0, 8).toUpperCase()}</p>
+          </div>
+        </div>
+
+        {/* Info Grid */}
+        <div className="grid grid-cols-2 gap-8 p-10 bg-[#0a0a0a]">
+          <div>
+            <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Billed To</p>
+            <p className="font-medium text-lg">{clientName}</p>
+            <p className="text-neutral-400 text-sm">{clientEmail}</p>
+          </div>
+          <div className="text-right">
+            <div className="mb-4">
+              <p className="text-xs text-neutral-500 uppercase tracking-wider mb-1">Date Issued</p>
+              <p className="font-mono text-sm">{new Date(issuedAt).toLocaleDateString()}</p>
+            </div>
+            <div>
+              <p className="text-xs text-blue-500 uppercase tracking-wider mb-1">Due Date</p>
+              <p className="font-mono text-sm text-blue-100">{new Date(dueDate).toLocaleDateString()}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Line Items */}
+        <div className="p-10 min-h-[300px]">
+          <div className="border-b border-neutral-800 pb-3 flex text-xs uppercase tracking-wider text-neutral-500">
+            <div className="flex-1">Description</div>
+            <div className="w-24 text-right">Qty</div>
+            <div className="w-32 text-right">Rate</div>
+            <div className="w-32 text-right text-blue-500">Amount</div>
+          </div>
+          
+          <div className="py-4 space-y-4">
+            {lineItems.map((item, i) => (
+              <div key={i} className="flex text-sm items-center">
+                <div className="flex-1 font-medium">{item.description} <span className="ml-2 text-xs text-neutral-600 bg-neutral-900 px-2 py-0.5 rounded-full">{item.type}</span></div>
+                <div className="w-24 text-right font-mono text-neutral-400">{item.qty}</div>
+                <div className="w-32 text-right font-mono text-neutral-400">${item.rate.toFixed(2)}</div>
+                <div className="w-32 text-right font-mono font-medium">${(item.qty * item.rate).toFixed(2)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Totals */}
+        <div className="p-10 bg-blue-600 text-white flex justify-end">
+          <div className="w-72 space-y-2">
+            <div className="flex justify-between text-blue-200 text-sm">
+              <span>Subtotal</span>
+              <span className="font-mono">${subtotal.toFixed(2)}</span>
+            </div>
+            {taxRate > 0 && (
+              <div className="flex justify-between text-blue-200 text-sm">
+                <span>Tax ({taxRate * 100}%)</span>
+                <span className="font-mono">${taxAmount.toFixed(2)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-bold text-2xl pt-4 border-t border-blue-500 mt-4">
+              <span>Total</span>
+              <span className="font-mono">${total.toFixed(2)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Sidebar Controls & Activity */}
+      <div className="space-y-6">
+        {/* Actions */}
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="font-semibold text-slate-900">Portal Actions</h3>
+            <span className={`px-3 py-1 text-xs font-bold rounded-full ${status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+              {status}
+            </span>
+          </div>
+          
+          <div className="space-y-3">
+            <button 
+              onClick={handleSend}
+              disabled={isSending}
+              className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-70"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              {isSending ? 'Sending Link...' : 'Send to Client'}
+            </button>
+            <a href={`/invoices/${invoiceId}/pdf`} className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white py-2.5 rounded-lg text-sm font-medium transition-colors">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+              Download High-Res PDF
+            </a>
+            {status !== 'Paid' && (
+              <button onClick={handleMarkPaid} className="w-full flex items-center justify-center gap-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                Mark as Paid
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Activity Timeline */}
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+          <h3 className="font-semibold text-slate-900 mb-6">Activity Timeline</h3>
+          <div className="relative border-l-2 border-slate-100 ml-3 space-y-6">
+            <div className="relative pl-6">
+              <div className="absolute w-3 h-3 bg-blue-500 rounded-full -left-[7px] top-1.5 ring-4 ring-white"></div>
+              <p className="text-sm font-medium text-slate-900">Invoice Drafted</p>
+              <p className="text-xs text-slate-500 mt-0.5">{new Date(issuedAt).toLocaleString()}</p>
+            </div>
+            <div className="relative pl-6">
+              <div className="absolute w-3 h-3 bg-slate-300 rounded-full -left-[7px] top-1.5 ring-4 ring-white"></div>
+              <p className="text-sm font-medium text-slate-900">D1 Resources Linked</p>
+              <p className="text-xs text-slate-500 mt-0.5">Automated Sync</p>
+            </div>
+            {isSending && (
+              <div className="relative pl-6">
+                <div className="absolute w-3 h-3 bg-blue-400 rounded-full -left-[7px] top-1.5 ring-4 ring-white animate-pulse"></div>
+                <p className="text-sm font-medium text-blue-700">Dispatching Email...</p>
+                <p className="text-xs text-slate-500 mt-0.5">Just now</p>
+              </div>
+            )}
+            <div className={`relative pl-6 ${!isSending && 'opacity-50'}`}>
+              <div className="absolute w-3 h-3 bg-slate-300 rounded-full -left-[7px] top-1.5 ring-4 ring-white"></div>
+              <p className="text-sm font-medium text-slate-900">Viewed by Client</p>
+              <p className="text-xs text-slate-500 mt-0.5">Pending</p>
+            </div>
+            {status === 'Paid' && (
+              <div className="relative pl-6">
+                <div className="absolute w-3 h-3 bg-green-500 rounded-full -left-[7px] top-1.5 ring-4 ring-white"></div>
+                <p className="text-sm font-medium text-green-700">Payment Received</p>
+                <p className="text-xs text-slate-500 mt-0.5">Manual Entry</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

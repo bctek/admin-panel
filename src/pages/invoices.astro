@@ -2,20 +2,25 @@
 import Layout from '../layouts/Layout.astro';
 import InvoiceManager from '../components/react/InvoiceManager.tsx';
 import { getDb } from '../db/client';
-import { invoices } from '../db/schema';
+import { invoices, clients } from '../db/schema';
+import { env } from 'cloudflare:workers';
 
 const { userId, redirectToSignIn } = Astro.locals.auth();
 if (!userId) return redirectToSignIn();
 
-const env = Astro.locals.runtime?.env;
+const db = env?.DB ? getDb(env.DB) : null;
 let invoicesData: any[] = [];
-if (env?.DB) invoicesData = await getDb(env.DB).select().from(invoices);
+let clientsData: any[] = [];
+if (db) {
+  invoicesData = await db.select().from(invoices);
+  clientsData = await db.select().from(clients);
+}
 ---
 <Layout title="Invoices">
-  <div className="max-w-7xl mx-auto space-y-6">
-    <div className="flex items-center justify-between">
-      <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Invoices</h1>
-    </div>
-    <InvoiceManager client:load initialInvoices={invoicesData} />
-  </div>
+	<div className="max-w-7xl mx-auto space-y-6">
+		<div className="flex items-center justify-between">
+			<h1 className="text-2xl font-bold text-slate-900 tracking-tight">Invoices</h1>
+		</div>
+		<InvoiceManager client:load initialInvoices={invoicesData} initialClients={clientsData} />
+	</div>
 </Layout>

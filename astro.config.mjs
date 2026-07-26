@@ -12,7 +12,10 @@ export default defineConfig({
   integrations: [clerk(), react()],
 
 	vite: {
-		plugins: [tailwindcss()]
+		plugins: [tailwindcss()],
+		optimizeDeps: {
+			exclude: ['@clerk/astro', '@clerk/astro/server']
+		}
 	},
 
 	output: 'server',

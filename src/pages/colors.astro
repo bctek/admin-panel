@@ -1,0 +1,115 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const schemes = [
+  {
+    id: "modern-tech",
+    name: "Modern Tech",
+    description: "Clean, corporate, and highly trustworthy. Perfect for tech-forward or IT field services.",
+    primary: "bg-blue-600",
+    primaryText: "text-blue-600",
+    secondary: "bg-slate-900",
+    accent: "bg-blue-50",
+    border: "border-blue-100",
+    hexPrimary: "#4F46E5",
+    hexSecondary: "#0F172A"
+  },
+  {
+    id: "industrial",
+    name: "Industrial Heavy",
+    description: "High-visibility and sturdy. Gives off a strong construction, mechanical, or electrical vibe.",
+    primary: "bg-amber-500",
+    primaryText: "text-amber-600",
+    secondary: "bg-zinc-900",
+    accent: "bg-amber-50",
+    border: "border-amber-200",
+    hexPrimary: "#F59E0B",
+    hexSecondary: "#18181B"
+  },
+  {
+    id: "eco-green",
+    name: "Eco Services",
+    description: "Friendly, sustainable, and fresh. Great for landscaping, HVAC, or plumbing.",
+    primary: "bg-emerald-600",
+    primaryText: "text-emerald-600",
+    secondary: "bg-stone-800",
+    accent: "bg-emerald-50",
+    border: "border-emerald-100",
+    hexPrimary: "#059669",
+    hexSecondary: "#292524"
+  },
+  {
+    id: "monochrome",
+    name: "Premium Minimalist",
+    description: "High-end, luxury, and stark. Best for consulting, architecture, or premium contracting.",
+    primary: "bg-black",
+    primaryText: "text-black",
+    secondary: "bg-gray-500",
+    accent: "bg-gray-100",
+    border: "border-gray-200",
+    hexPrimary: "#000000",
+    hexSecondary: "#6B7280"
+  }
+];
+---
+
+<Layout title="Invoice Color Schemes">
+  <div class="max-w-5xl mx-auto space-y-8 pb-12">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Invoice Color Schemes</h1>
+      <p class="text-slate-500 mt-2">Select a branding profile below. We will use this exact color logic to generate your PDFs.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+      {schemes.map((scheme) => (
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+          
+          <!-- Mock Invoice Header UI -->
+          <div class={`p-6 border-b ${scheme.border} ${scheme.accent}`}>
+            <div class="flex justify-between items-start">
+              <div>
+                <div class={`w-10 h-10 rounded-lg ${scheme.primary} mb-3 flex items-center justify-center`}>
+                  <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <h3 class={`text-lg font-bold ${scheme.secondary.replace('bg-', 'text-')}`}>Acme Services</h3>
+                <p class="text-xs text-slate-500 mt-1">123 Builder Lane, NY</p>
+              </div>
+              <div class="text-right">
+                <h2 class={`text-2xl font-black uppercase tracking-tight ${scheme.primaryText}`}>Invoice</h2>
+                <p class="text-sm font-medium text-slate-600 mt-1">#INV-2026</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Info Block -->
+          <div class="p-6">
+            <h3 class="text-xl font-bold text-slate-900 mb-1">{scheme.name}</h3>
+            <p class="text-sm text-slate-500 mb-6">{scheme.description}</p>
+            
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-slate-700">Primary (Accents, Buttons, Titles)</span>
+                <div class="flex items-center gap-2">
+                  <code class="text-xs text-slate-400">{scheme.hexPrimary}</code>
+                  <div class={`w-6 h-6 rounded-full shadow-inner ${scheme.primary}`}></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-slate-700">Secondary (Headers, Dark Text)</span>
+                <div class="flex items-center gap-2">
+                  <code class="text-xs text-slate-400">{scheme.hexSecondary}</code>
+                  <div class={`w-6 h-6 rounded-full shadow-inner ${scheme.secondary}`}></div>
+                </div>
+              </div>
+            </div>
+            
+            <button class={`w-full mt-6 py-2.5 rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90 ${scheme.primary}`}>
+              Use This Scheme
+            </button>
+          </div>
+
+        </div>
+      ))}
+    </div>
+  </div>
+</Layout>

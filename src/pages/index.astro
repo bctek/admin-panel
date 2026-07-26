@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import { drizzle } from 'drizzle-orm/d1';
 import { projects, invoices, clients, billingUsage } from '../db/schema';
 import { count, eq, sum } from 'drizzle-orm';
+import { env } from 'cloudflare:workers';
 
 const { userId, redirectToSignIn } = Astro.locals.auth();
 if (!userId) return redirectToSignIn();
@@ -16,31 +17,30 @@ let totalAiUsage = 0;
 let billingByService: { serviceName: string; total: number }[] = [];
 
 try {
-	const env = Astro.locals.runtime?.env;
-	if (env?.DB) {
-		const db = drizzle(env.DB);
-		
-		const totalProjectsResult = await db.select({ count: count() }).from(projects);
-		totalProjects = totalProjectsResult[0].count;
-		
-		const pendingInvoicesResult = await db.select({ total: sum(invoices.amount) })
-			.from(invoices)
-			.where(eq(invoices.status, 'Pending'));
-		pendingInvoicesTotal = pendingInvoicesResult[0].total || 0;
-
-		const usageResult = await db.select({ total: sum(billingUsage.cost) }).from(billingUsage);
-		totalAiUsage = usageResult[0].total || 0;
-
-		billingByService = await db
-			.select({ serviceName: billingUsage.serviceName, total: sum(billingUsage.cost) })
-			.from(billingUsage)
-			.groupBy(billingUsage.serviceName);
-
-		recentProjectsList = await db.select().from(projects).limit(5);
-		recentInvoicesList = await db.select().from(invoices).limit(5);
-	}
+  if (env?.DB) {
+    const db = drizzle(env.DB);
+    
+    const totalProjectsResult = await db.select({ count: count() }).from(projects);
+    totalProjects = totalProjectsResult[0].count;
+    
+    const pendingInvoicesResult = await db.select({ total: sum(invoices.amount) })
+      .from(invoices)
+      .where(eq(invoices.status, 'Pending'));
+    pendingInvoicesTotal = pendingInvoicesResult[0].total || 0;
+    
+    const usageResult = await db.select({ total: sum(billingUsage.cost) }).from(billingUsage);
+    totalAiUsage = usageResult[0].total || 0;
+    
+    billingByService = await db
+      .select({ serviceName: billingUsage.serviceName, total: sum(billingUsage.cost) })
+      .from(billingUsage)
+      .groupBy(billingUsage.serviceName);
+    
+    recentProjectsList = await db.select().from(projects).limit(5);
+    recentInvoicesList = await db.select().from(invoices).limit(5);
+  }
 } catch (e) {
-	console.error("DB connection error:", e);
+  console.error("DB connection error:", e);
 }
 ---
 
@@ -48,7 +48,7 @@ try {
 	<div class="max-w-7xl mx-auto space-y-6">
 		<div class="flex items-center justify-between">
 			<h1 class="text-2xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
-			<button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors">
+			<button class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors">
 				Generate Invoice
 			</button>
 		</div>
@@ -99,7 +99,7 @@ try {
 				<div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
 					<div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
 						<h2 class="text-lg font-semibold text-slate-800">Active Projects</h2>
-						<a href="#" class="text-sm font-medium text-indigo-600 hover:text-indigo-700">View All</a>
+						<a href="#" class="text-sm font-medium text-blue-600 hover:text-blue-700">View All</a>
 					</div>
 					<div class="p-0">
 						<table class="w-full text-left text-sm">
@@ -124,7 +124,7 @@ try {
 											<span class={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium ring-1 ring-inset ${
 												project.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' :
 												project.status === 'Review' ? 'bg-amber-50 text-amber-700 ring-amber-600/20' :
-												'bg-indigo-50 text-indigo-700 ring-indigo-700/10'
+												'bg-blue-50 text-blue-700 ring-blue-700/10'
 											}`}>{project.status}</span>
 										</td>
 										<td class="px-6 py-4 text-right">{project.progress}%</td>
@@ -139,7 +139,7 @@ try {
 				<div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
 					<div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
 						<h2 class="text-lg font-semibold text-slate-800">Recent Invoices</h2>
-						<a href="#" class="text-sm font-medium text-indigo-600 hover:text-indigo-700">View All</a>
+						<a href="#" class="text-sm font-medium text-blue-600 hover:text-blue-700">View All</a>
 					</div>
 					<div class="p-0">
 						<ul class="divide-y divide-slate-100">
@@ -195,7 +195,7 @@ try {
 								<span class="text-slate-500">42%</span>
 							</div>
 							<div class="w-full bg-slate-100 rounded-full h-2">
-								<div class="bg-indigo-500 h-2 rounded-full" style="width: 42%"></div>
+								<div class="bg-blue-500 h-2 rounded-full" style="width: 42%"></div>
 							</div>
 						</div>
 						<!-- Memory -->
@@ -220,7 +220,7 @@ try {
 						</div>
 					</div>
 					<div class="mt-6 pt-4 border-t border-slate-100">
-						<a href="#" class="text-sm font-medium text-indigo-600 hover:text-indigo-700 flex items-center justify-center gap-1">
+						<a href="#" class="text-sm font-medium text-blue-600 hover:text-blue-700 flex items-center justify-center gap-1">
 							View detailed analytics
 							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
 						</a>

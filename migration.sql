@@ -1,0 +1,2 @@
+ALTER TABLE invoices ADD COLUMN tax_rate REAL DEFAULT 0;
+ALTER TABLE invoices ADD COLUMN line_items TEXT;

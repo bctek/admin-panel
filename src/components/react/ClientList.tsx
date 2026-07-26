@@ -11,7 +11,7 @@ export default function ClientList({ initialClients }: { initialClients: any[] }
         <input 
           type="text" 
           placeholder="Search clients..." 
-          className="border border-slate-300 p-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="border border-slate-300 p-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

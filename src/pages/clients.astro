@@ -3,14 +3,14 @@ import Layout from '../layouts/Layout.astro';
 import ClientList from '../components/react/ClientList.tsx';
 import { getDb } from '../db/client';
 import { clients } from '../db/schema';
+import { env } from 'cloudflare:workers';
 
 const { userId, redirectToSignIn } = Astro.locals.auth();
 if (!userId) return redirectToSignIn();
 
-const env = Astro.locals.runtime?.env;
+const db = env?.DB ? getDb(env.DB) : null;
 let clientsData: any[] = [];
-if (env?.DB) {
-  const db = getDb(env.DB);
+if (db) {
   clientsData = await db.select().from(clients);
 }
 ---

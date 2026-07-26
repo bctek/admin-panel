@@ -1,0 +1,70 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import InvoicePreview from '../../../components/react/InvoicePreview.tsx';
+import { getDb } from '../../../db/client';
+import { invoices, clients } from '../../../db/schema';
+import { eq } from 'drizzle-orm';
+
+const { id } = Astro.params;
+const { userId, redirectToSignIn } = Astro.locals.auth();
+if (!userId) return redirectToSignIn();
+
+const env = Astro.locals.runtime?.env;
+if (!env?.DB) throw new Error("Database not connected");
+
+const db = getDb(env.DB);
+
+// Fetch the invoice
+const invoiceRecord = await db.select().from(invoices).where(eq(invoices.id, id as string)).get();
+if (!invoiceRecord) return Astro.redirect('/404');
+
+// Fetch the client
+const clientRecord = await db.select().from(clients).where(eq(clients.id, invoiceRecord.clientId)).get();
+if (!clientRecord) return Astro.redirect('/404');
+
+// Parse the line items JSON (if it exists), otherwise provide a default array
+let parsedLineItems = [];
+if (invoiceRecord.lineItems) {
+  try {
+    parsedLineItems = typeof invoiceRecord.lineItems === 'string' 
+      ? JSON.parse(invoiceRecord.lineItems) 
+      : invoiceRecord.lineItems;
+  } catch (e) {
+    console.error("Failed to parse line items", e);
+  }
+}
+
+// Fallback if no line items exist for this invoice (e.g., from old kanban data)
+if (parsedLineItems.length === 0) {
+    parsedLineItems = [{ description: 'Custom Service', type: 'Fee', qty: 1, rate: invoiceRecord.amount }];
+}
+---
+
+<Layout title={`Invoice ${invoiceRecord.id}`}>
+	<div class="max-w-5xl mx-auto space-y-6">
+		<div class="flex items-center justify-between">
+			<div>
+                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Invoice Document</h1>
+                <p class="text-sm text-slate-500 mt-1">Generated dynamically for {clientRecord.name}</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="/invoices" class="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors">Back to Invoices</a>
+                <button class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    Send Email
+                </button>
+            </div>
+		</div>
+		
+        <InvoicePreview 
+            client:only="react" 
+            invoiceId={invoiceRecord.id}
+            clientName={clientRecord.name}
+            clientEmail={clientRecord.email || ''}
+            issuedAt={invoiceRecord.issuedAt || new Date().toISOString()}
+            dueDate={invoiceRecord.dueDate || new Date().toISOString()}
+            lineItems={parsedLineItems}
+            taxRate={invoiceRecord.taxRate || 0}
+        />
+	</div>
+</Layout>

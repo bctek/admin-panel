@@ -3,13 +3,16 @@ import Layout from '../layouts/Layout.astro';
 import BillingDashboard from '../components/react/BillingDashboard.tsx';
 import { getDb } from '../db/client';
 import { billingUsage } from '../db/schema';
+import { env } from 'cloudflare:workers';
 
 const { userId, redirectToSignIn } = Astro.locals.auth();
 if (!userId) return redirectToSignIn();
 
-const env = Astro.locals.runtime?.env;
+const db = env?.DB ? getDb(env.DB) : null;
 let usageData: any[] = [];
-if (env?.DB) usageData = await getDb(env.DB).select().from(billingUsage);
+if (db) {
+  usageData = await db.select().from(billingUsage);
+}
 ---
 <Layout title="AI & Billing">
   <div className="max-w-7xl mx-auto space-y-6">
