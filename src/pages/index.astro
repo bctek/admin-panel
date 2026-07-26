@@ -10,6 +10,7 @@ let pendingInvoicesTotal = 0;
 let recentProjectsList: any[] = [];
 let recentInvoicesList: any[] = [];
 let totalAiUsage = 0;
+let billingByService: { serviceName: string; total: number }[] = [];
 
 try {
 	const env = Astro.locals.runtime?.env;
@@ -26,6 +27,11 @@ try {
 
 		const usageResult = await db.select({ total: sum(billingUsage.cost) }).from(billingUsage);
 		totalAiUsage = usageResult[0].total || 0;
+
+		billingByService = await db
+			.select({ serviceName: billingUsage.serviceName, total: sum(billingUsage.cost) })
+			.from(billingUsage)
+			.groupBy(billingUsage.serviceName);
 
 		recentProjectsList = await db.select().from(projects).limit(5);
 		recentInvoicesList = await db.select().from(invoices).limit(5);
@@ -227,17 +233,17 @@ try {
 						<h2 class="text-lg font-semibold text-white mb-1">External AI Billing</h2>
 						<p class="text-sm text-slate-400 mb-4">Unbilled usage this cycle</p>
 						
-						<div class="text-3xl font-bold mb-4">$42.50</div>
+						<div class="text-3xl font-bold mb-4">${totalAiUsage.toLocaleString('en-US', {minimumFractionDigits: 2})}</div>
 						
 						<div class="space-y-3">
-							<div class="flex items-center justify-between text-sm">
-								<span class="text-slate-300">OpenAI (GPT-4o)</span>
-								<span class="font-medium">$31.20</span>
-							</div>
-							<div class="flex items-center justify-between text-sm">
-								<span class="text-slate-300">Anthropic (Claude 3)</span>
-								<span class="font-medium">$11.30</span>
-							</div>
+							{billingByService.length === 0 ? (
+								<div class="text-sm text-slate-400">No billing data yet</div>
+							) : billingByService.map(b => (
+								<div class="flex items-center justify-between text-sm">
+									<span class="text-slate-300">{b.serviceName}</span>
+									<span class="font-medium">${(b.total ?? 0).toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+								</div>
+							))}
 						</div>
 					</div>
 				</div>
