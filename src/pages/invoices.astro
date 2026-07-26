@@ -1,0 +1,18 @@
+---
+import Layout from '../layouts/Layout.astro';
+import InvoiceManager from '../components/react/InvoiceManager.tsx';
+import { getDb } from '../db/client';
+import { invoices } from '../db/schema';
+
+const env = Astro.locals.runtime?.env;
+let invoicesData: any[] = [];
+if (env?.DB) invoicesData = await getDb(env.DB).select().from(invoices);
+---
+<Layout title="Invoices">
+  <div className="max-w-7xl mx-auto space-y-6">
+    <div className="flex items-center justify-between">
+      <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Invoices</h1>
+    </div>
+    <InvoiceManager client:load initialInvoices={invoicesData} />
+  </div>
+</Layout>

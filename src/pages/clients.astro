@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ClientList from '../components/react/ClientList.tsx';
+import { getDb } from '../db/client';
+import { clients } from '../db/schema';
+
+const env = Astro.locals.runtime?.env;
+let clientsData: any[] = [];
+if (env?.DB) {
+  const db = getDb(env.DB);
+  clientsData = await db.select().from(clients);
+}
+---
+<Layout title="Clients & Projects">
+  <div className="max-w-7xl mx-auto space-y-6">
+    <div className="flex items-center justify-between">
+      <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Clients & Projects</h1>
+    </div>
+    <ClientList client:load initialClients={clientsData} />
+  </div>
+</Layout>

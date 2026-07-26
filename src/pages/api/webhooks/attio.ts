@@ -1,7 +1,5 @@
 import type { APIRoute } from 'astro';
 import { clients, crmSyncLog } from '../../../db/schema';
-import { drizzle as drizzleDb } from 'drizzle-orm/d1';
-import crypto from 'crypto';
 
 interface AttioWebhookPayload {
 	id: string;
@@ -16,13 +14,31 @@ interface AttioWebhookPayload {
 	};
 }
 
+async function verifySignature(secret: string, timestamp: string, body: string, signature: string): Promise<boolean> {
+	const encoder = new TextEncoder();
+	const key = await crypto.subtle.importKey(
+		'raw',
+		encoder.encode(secret),
+		{ name: 'HMAC', hash: 'SHA-256' },
+		false,
+		['sign']
+	);
+	const data = encoder.encode(`${timestamp}.${body}`);
+	const signatureBuffer = await crypto.subtle.sign('HMAC', key, data);
+	const expectedSignature = Array.from(new Uint8Array(signatureBuffer))
+		.map(b => b.toString(16).padStart(2, '0'))
+		.join('');
+	return signature === expectedSignature;
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
 	const env = locals.runtime?.env;
 	if (!env?.DB) {
 		return new Response(JSON.stringify({ error: 'Database not configured' }), { status: 500 });
 	}
 
-	const db = drizzleDb(env.DB);
+	const { drizzle } = await import('drizzle-orm/d1');
+	const db = drizzle(env.DB);
 
 	const rawBody = await request.text();
 	const signature = request.headers.get('x-attio-signature');
@@ -32,16 +48,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		return new Response(JSON.stringify({ error: 'Missing signature headers' }), { status: 400 });
 	}
 
-	const webhookSecret = env.ATTIO_WEBHOOK_SECRET;
+	const webhookSecret = env.ATTIO_WEBHOOK_SECRET as string | undefined;
 	if (!webhookSecret) {
 		return new Response(JSON.stringify({ error: 'Webhook secret not configured' }), { status: 500 });
 	}
 
-	const expectedSignature = crypto.createHmac('sha256', webhookSecret)
-		.update(`${timestamp}.${rawBody}`)
-		.digest('hex');
-
 	try {
+		const isValid = await verifySignature(webhookSecret, timestamp, rawBody, signature);
+		if (!isValid) {
+			return new Response(JSON.stringify({ error: 'Invalid signature' }), { status: 401 });
+		}
+
 		const payload: AttioWebhookPayload = JSON.parse(rawBody);
 
 		const { id, eventType, timestamp: eventTimestamp, collectionSlug, record } = payload;
@@ -61,7 +78,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			const email = record.emailAddresses?.[0]?.emailAddress || null;
 			const attioRecordId = record.id;
 
-			// Check for existing before insert to avoid requiring a unique index on attioRecordId
 			const { eq } = await import('drizzle-orm');
 			const existing = await db.select().from(clients).where(eq(clients.attioRecordId, attioRecordId));
 

@@ -1,0 +1,20 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BillingDashboard from '../components/react/BillingDashboard.tsx';
+import { getDb } from '../db/client';
+import { billingUsage } from '../db/schema';
+
+const env = Astro.locals.runtime?.env;
+let usageData: any[] = [];
+if (env?.DB) usageData = await getDb(env.DB).select().from(billingUsage);
+---
+<Layout title="AI & Billing">
+  <div className="max-w-7xl mx-auto space-y-6">
+    <div className="flex items-center justify-between">
+      <h1 className="text-2xl font-bold text-slate-900 tracking-tight">AI & External Billing</h1>
+    </div>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <BillingDashboard client:load usage={usageData} />
+    </div>
+  </div>
+</Layout>
