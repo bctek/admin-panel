@@ -15,7 +15,7 @@
 		{
 			"binding": "DB",
 			"database_name": "admin-panel-db",
-			"database_id": "YOUR_DATABASE_ID_HERE",
+			"database_id": "84a47572-2c61-4590-b60e-4e0a46d26553",
 			"migrations_dir": "drizzle"
 		}
 	]
