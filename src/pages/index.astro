@@ -4,6 +4,9 @@ import { drizzle } from 'drizzle-orm/d1';
 import { projects, invoices, clients, billingUsage } from '../db/schema';
 import { count, eq, sum } from 'drizzle-orm';
 
+const { userId, redirectToSignIn } = Astro.locals.auth();
+if (!userId) return redirectToSignIn();
+
 // Fallback to avoid breaking if runtime env DB isn't available
 let totalProjects = 0;
 let pendingInvoicesTotal = 0;

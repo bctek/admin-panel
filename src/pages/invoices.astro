@@ -4,6 +4,9 @@ import InvoiceManager from '../components/react/InvoiceManager.tsx';
 import { getDb } from '../db/client';
 import { invoices } from '../db/schema';
 
+const { userId, redirectToSignIn } = Astro.locals.auth();
+if (!userId) return redirectToSignIn();
+
 const env = Astro.locals.runtime?.env;
 let invoicesData: any[] = [];
 if (env?.DB) invoicesData = await getDb(env.DB).select().from(invoices);

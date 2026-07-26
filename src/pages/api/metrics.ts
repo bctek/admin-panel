@@ -4,6 +4,9 @@ import { projects, invoices, billingUsage } from '../../db/schema';
 import { count, sum } from 'drizzle-orm';
 
 export const GET: APIRoute = async ({ locals }) => {
+  const { userId } = (locals as any).auth();
+  if (!userId) return new Response('Unauthorized', { status: 401 });
+
   const env = (locals as any).runtime?.env;
   if (!env?.DB) {
     return new Response(JSON.stringify({ error: 'Database not available' }), { status: 500 });

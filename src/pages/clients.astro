@@ -4,6 +4,9 @@ import ClientList from '../components/react/ClientList.tsx';
 import { getDb } from '../db/client';
 import { clients } from '../db/schema';
 
+const { userId, redirectToSignIn } = Astro.locals.auth();
+if (!userId) return redirectToSignIn();
+
 const env = Astro.locals.runtime?.env;
 let clientsData: any[] = [];
 if (env?.DB) {

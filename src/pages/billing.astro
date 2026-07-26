@@ -4,6 +4,9 @@ import BillingDashboard from '../components/react/BillingDashboard.tsx';
 import { getDb } from '../db/client';
 import { billingUsage } from '../db/schema';
 
+const { userId, redirectToSignIn } = Astro.locals.auth();
+if (!userId) return redirectToSignIn();
+
 const env = Astro.locals.runtime?.env;
 let usageData: any[] = [];
 if (env?.DB) usageData = await getDb(env.DB).select().from(billingUsage);
